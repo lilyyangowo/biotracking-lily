@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>生物製劑每月數據追蹤系統</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f3f4f6; margin: 0; padding: 15px; color: #333; }
+        .container { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 1fr; gap: 20px; }
+        @media (min-width: 1024px) { .container { grid-template-columns: 1fr 2fr; } }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #e5e7eb; margin-bottom: 20px; }
+        h1 { text-align: center; font-size: 24px; color: #111827; margin-bottom: 20px; }
+        h2 { font-size: 18px; color: #2563eb; margin-top: 0; margin-bottom: 15px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 5px; color: #374151; }
+        select, input, textarea { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; background-color: #f9fafb; box-sizing: border-box; font-size: 16px; }
+        select:disabled { opacity: 0.5; }
+        textarea { resize: vertical; height: 70px; font-family: inherit; }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        button { width: 100%; padding: 12px; background: #2563eb; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: 500; cursor: pointer; margin-top: 10px; }
+        button:hover { background: #1d4ed8; }
+        .btn-excel { background: #16a34a; margin-bottom: 15px; }
+        .btn-excel:hover { background: #15803d; }
+        .btn-add { background: #1f2937; padding: 10px; margin-top: 5px; font-size: 14px; }
+        .btn-add:hover { background: #111827; }
+        .btn-delete { background: #ef4444; color: white; border: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 500; }
+        .btn-delete:hover { background: #dc2626; }
+        .table-container { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+        th { background: #f3f4f6; padding: 12px; font-weight: 600; border-bottom: 2px solid #e5e7eb; }
+        td { padding: 12px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+        .badge { color: #1d4ed8; border: 1px solid #bfdbfe; padding: 2px 6px; border-radius: 4px; font-size: 12px; font-weight: 500; display: inline-block; margin-top: 2px; }
+        .badge-fasenra { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+        .badge-tezspire { background: #fef2f2; color: #dc2626; border-color: #fca5a5; }
+        .badge-ind { background: #f3f4f6; color: #4b5563; border-color: #d1d5db; }
+        .badge-pay { background: #f0fdf4; color: #16a34a; border-color: #bbf7d0; }
+        .rate-good { color: #16a34a; font-weight: bold; }
+        .rate-bad { color: #9333ea; font-weight: bold; }
+        .flex-gap { display: flex; gap: 8px; }
+        .sub-text { font-size: 12px; color: #6b7280; margin-bottom: 8px; }
+        .remark-text { font-size: 12px; color: #6b7280; background: #f9fafb; padding: 4px 8px; border-radius: 6px; border-left: 3px solid #d1d5db; margin-top: 6px; word-break: break-all; }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+
+    <h1>生物製劑每月數據追蹤系統</h1>
+
+    <div class="container">
+        <div>
+            <div class="card">
+                <h2>📝 數據登錄</h2>
+                <form id="dataForm" onsubmit="handleFormSubmit(event)">
+                    <div class="form-group">
+                        <label>月份</label>
+                        <input type="month" id="month" value="2026-07" required>
+                    </div>
+                    <div class="form-group">
+                        <label>選擇專員 (Rep Name)</label>
+                        <select id="repSelect" onchange="updateHospitals()" required>
+                            <option value="">-- 請選擇專員 --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>選擇醫院 (Account)</label>
+                        <select id="hospitalSelect" onchange="updateDoctors()" disabled required>
+                            <option value="">-- 請選擇醫院 --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>醫師姓名 (HCP)</label>
+                        <select id="doctorSelect" disabled required>
+                            <option value="">-- 請選擇醫師 --</option>
+                        </select>
+                    </div>
+                    
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label>針劑名稱</label>
+                            <select id="productSelect" required>
+                                <option value="">-- 請選擇針劑 --</option>
+                                <option value="Fasenra">Fasenra</option>
+                                <option value="Tezspire">Tezspire</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>適應症 (Indication)</label>
+                            <select id="indSelect" required>
+                                <option value="">-- 請選擇適應症 --</option>
+                                <option value="SEA">SEA</option>
+                                <option value="EGPA">EGPA</option>
+                                <option value="NP">NP</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>費用別 (Payment)</label>
+                        <select id="paySelect" required>
+                            <option value="">-- 請選擇費用別 --</option>
+                            <option value="健保">健保</option>
+                            <option value="自費">自費</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>數據指標 (申請 / 過件 / 下針)</label>
+                        <div class="grid-3">
+                            <div>
+                                <input type="number" id="applied" min="0" placeholder="申請" required>
+                            </div>
+                            <div>
+                                <input type="number" id="approved" min="0" placeholder="過件" required>
+                            </div>
+                            <div>
+                                <input type="number" id="injected" min="0" placeholder="下針" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>備註 (病患狀況/備註說明)</label>
+                        <textarea id="remarkInput" placeholder="例如：2名自費轉健保、特定病人延遲下針..."></textarea>
+                    </div>
+
+                    <button type="submit">儲存當月數據</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>⚙️ 擴充選單選項</h2>
+                
+                <div class="form-group">
+                    <label>新增醫院名稱 (Account)</label>
+                    <div class="sub-text">💡 請先在上方選好「專員」，即可為他綁定新醫院。</div>
+                    <div class="flex-gap">
+                        <input type="text" id="newHospitalName" placeholder="如：台大醫院">
+                        <button class="btn-add" onclick="addHospital()" style="width: auto; white-space: nowrap;">🏥 新增醫院</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>新增醫師姓名 (HCP)</label>
+                    <div class="sub-text">💡 請先在上方選好「專員」與「醫院」，即可在此醫院下追加醫師。</div>
+                    <div class="flex-gap">
+                        <input type="text" id="newDoctorName" placeholder="如：張醫師">
+                        <button class="btn-add" onclick="addDoctor()" style="width: auto; white-space: nowrap;">👨‍⚕️ 新增醫師</button>
+                    </div>
+                </div>
+
+                <button onclick="clearAllData()" style="background: none; color: #ef4444; border: none; text-decoration: underline; font-size: 12px; margin-top: 15px; padding: 0; text-align: center; width: 100%;">
+                    ⚠️ 重置所有自訂醫院、醫師選單與歷史數據
+                </button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>📊 歷史數據紀錄</h2>
+            <button class="btn-excel" onclick="exportToExcel()">🟢 匯出 Excel 報表</button>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>月份</th>
+                            <th>專員/醫院/醫師</th>
+                            <th>針劑/適應症/費用</th>
+                            <th>申請/過件/下針</th>
+                            <th>過件率/下針率</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const defaultMasterData = {
+            "Kathy Kuo": {}, "Silvia Lin": {}, "Danny Chang": {}, 
+            "Susan Su": {}, "Lily Yang": {}, "Jerry Chang Chien": {}, 
+            "Eric Fan": {}, "Ryan Huang": {}, "Katty Han": {}
+        };
+
+        let masterData = JSON.parse(localStorage.getItem('native_master_data_v5')) || defaultMasterData;
+        let records = JSON.parse(localStorage.getItem('native_biologics_records_v5')) || [];
+
+        window.onload = function() {
+            initRepSelect();
+            renderTable();
+        };
+
+        function initRepSelect() {
+            const repSelect = document.getElementById('repSelect');
+            repSelect.innerHTML = '<option value="">-- 請選擇專員 --</option>';
+            for (let rep in masterData) {
+                let opt = document.createElement('option');
+                opt.value = rep;
+                opt.innerHTML = rep;
+                repSelect.appendChild(opt);
+            }
+        }
+
+        function updateHospitals() {
+            const rep = document.getElementById('repSelect').value;
+            const hospSelect = document.getElementById('hospitalSelect');
+            const docSelect = document.getElementById('doctorSelect');
+            
+            hospSelect.innerHTML = '<option value="">-- 請選擇醫院 --</option>';
+            docSelect.innerHTML = '<option value="">-- 請選擇醫師 --</option>';
+            docSelect.disabled = true;
+
+            if (!rep) { hospSelect.disabled = true; return; }
+
+            hospSelect.disabled = false;
+            let hasHospitals = false;
+            for (let hosp in masterData[rep]) {
+                hasHospitals = true;
+                let opt = document.createElement('option');
+                opt.value = hosp;
+                opt.innerHTML = hosp;
+                hospSelect.appendChild(opt);
+            }
+            if (!hasHospitals) {
+                hospSelect.innerHTML = '<option value="">-- 尚未新增醫院，請於下方新增 --</option>';
+            }
+        }
+
+        function updateDoctors() {
+            const rep = document.getElementById('repSelect').value;
+            const hosp = document.getElementById('hospitalSelect').value;
+            const docSelect = document.getElementById('doctorSelect');
+
+            docSelect.innerHTML = '<option value="">-- 請選擇醫師 --</option>';
+            if (!hosp) { docSelect.disabled = true; return; }
+
+            docSelect.disabled = false;
+            const docs = masterData[rep][hosp];
+            
+            if (docs && docs.length > 0) {
+                docs.forEach(doc => {
+                    let opt = document.createElement('option');
+                    opt.value = doc;
+                    opt.innerHTML = doc;
+                    docSelect.appendChild(opt);
+                });
+            } else {
+                docSelect.innerHTML = '<option value="">-- 尚未新增醫師，請於下方新增 --</option>';
+            }
+        }
+
+        function addHospital() {
+            const rep = document.getElementById('repSelect').value;
+            if (!rep) { alert('請先在上方選擇一位「專員 (Rep)」，才能為他新增醫院！'); return; }
+            
+            const hospName = document.getElementById('newHospitalName').value.trim();
+            if (!hospName) return;
+            
+            if (!masterData[rep]) masterData[rep] = {};
+            if (masterData[rep][hospName]) { alert('該醫院在該專員名下已存在！'); return; }
+            
+            masterData[rep][hospName] = [];
+            localStorage.setItem('native_master_data_v5', JSON.stringify(masterData));
+            
+            updateHospitals();
+            document.getElementById('hospitalSelect').value = hospName;
+            updateDoctors();
+            
+            document.getElementById('newHospitalName').value = '';
+            alert(`成功為 ${rep} 新增醫院: ${hospName}`);
+        }
+
+        function addDoctor() {
+            const rep = document.getElementById('repSelect').value;
+            const hosp = document.getElementById('hospitalSelect').value;
+            if (!rep || !hosp) { alert('請先在上方選擇好「專員」與「醫院」，才能為該院新增醫師！'); return; }
+            
+            const docName = document.getElementById('newDoctorName').value.trim();
+            if (!docName) return;
+            
+            if (masterData[rep][hosp].includes(docName)) { alert('該醫師已存在於該醫院選單中！'); return; }
+            
+            masterData[rep][hosp].push(docName);
+            localStorage.setItem('native_master_data_v5', JSON.stringify(masterData));
+            
+            updateDoctors();
+            document.getElementById('doctorSelect').value = docName;
+            
+            document.getElementById('newDoctorName').value = '';
+            alert(`成功在 ${hosp} 下新增醫師: ${docName}`);
+        }
+
+        function calculateRate(num, den) {
+            if (!den || den == 0) return 0;
+            return ((num / den) * 100).toFixed(0);
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const app = parseInt(document.getElementById('applied').value) || 0;
+            const apr = parseInt(document.getElementById('approved').value) || 0;
+            const inj = parseInt(document.getElementById('injected').value) || 0;
+
+            if (apr > app || inj > apr) {
+                alert('❌ 數據錯誤：\n過件數不可大於申請數，下針數不可大於過件數！');
+                return;
+            }
+
+            const newRecord = {
+                id: Date.now(),
+                month: document.getElementById('month').value,
+                rep: document.getElementById('repSelect').value,
+                hospital: document.getElementById('hospitalSelect').value,
+                doctor: document.getElementById('doctorSelect').value,
+                product: document.getElementById('productSelect').value,
+                indication: document.getElementById('indSelect').value,
+                payment: document.getElementById('paySelect').value,
+                remark: document.getElementById('remarkInput').value.trim(),
+                applied: app,
+                approved: apr,
+                injected: inj
+            };
+
+            records.unshift(newRecord);
+            localStorage.setItem('native_biologics_records_v5', JSON.stringify(records));
+            
+            document.getElementById('applied').value = '';
+            document.getElementById('approved').value = '';
+            document.getElementById('injected').value = '';
+            document.getElementById('indSelect').value = '';
+            document.getElementById('paySelect').value = '';
+            document.getElementById('remarkInput').value = '';
+
+            renderTable();
+        }
+
+        // 新增：單筆紀錄刪除功能
+        function deleteRecord(id) {
+            if (confirm('確定要刪除這筆數據紀錄嗎？（可重新輸入修正）')) {
+                records = records.filter(r => r.id !== id);
+                localStorage.setItem('native_biologics_records_v5', JSON.stringify(records));
+                renderTable();
+            }
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            if (records.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#9ca3af;padding:30px;">目前尚無數據。</td></tr>';
+                return;
+            }
+
+            records.forEach(r => {
+                const appRate = calculateRate(r.approved, r.applied);
+                const injRate = calculateRate(r.injected, r.approved);
+                const pClass = r.product === 'Fasenra' ? 'badge-fasenra' : 'badge-tezspire';
+                const remarkHtml = r.remark ? `<div class="remark-text">💬 ${r.remark}</div>` : '';
+                
+                let tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="font-weight:600;">${r.month}</td>
+                    <td>
+                        <div style="font-size:11px;color:#9ca3af;">Rep: ${r.rep}</div>
+                        <div style="font-weight:600;color:#111827;margin:2px 0;">${r.hospital}</div>
+                        <div style="font-size:12px;color:#4b5563;">HCP: ${r.doctor}</div>
+                        ${remarkHtml}
+                    </td>
+                    <td>
+                        <div style="display:flex; flex-direction:column; gap:2px; align-items:flex-start;">
+                            <span class="badge ${pClass}">${r.product}</span>
+                            <div>
+                                <span class="badge badge-ind">${r.indication || 'N/A'}</span>
+                                <span class="badge badge-pay">${r.payment || 'N/A'}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td style="font-family:monospace;font-size:15px;">${r.applied} / ${r.approved} / ${r.injected}</td>
+                    <td>
+                        <div style="font-size:13px;">過件: <span class="rate-good">${appRate}%</span></div>
+                        <div style="font-size:13px; margin-top:2px;">下針: <span class="rate-bad">${injRate}%</span></div>
+                    </td>
+                    <td>
+                        <button class="btn-delete" onclick="deleteRecord(${r.id})">❌ 刪除</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function clearAllData() {
+            if(confirm('確定要清除所有自訂的名單與歷史數據，還原為最乾淨的 9 位專員設定嗎？')) {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+
+        function exportToExcel() {
+            if (records.length === 0) { alert('沒有資料可以匯出！'); return; }
+            
+            const excelData = records.map(r => ({
+                '月份': r.month,
+                '專員 (Rep)': r.rep,
+                '醫院 (Account)': r.hospital,
+                '醫師姓名 (HCP)': r.doctor,
+                '針劑名稱': r.product,
+                '適應症 (Indication)': r.indication || '',
+                '費用別 (Payment)': r.payment || '',
+                '申請件數': r.applied,
+                '過件件數': r.approved,
+                '下針件數': r.injected,
+                '過件率': calculateRate(r.approved, r.applied) + '%',
+                '下針率': calculateRate(r.injected, r.approved) + '%',
+                '備註說明': r.remark || ''
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(excelData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "數據統計");
+            XLSX.writeFile(workbook, `生物製劑統計報表.xlsx`);
+        }
+    </script>
+</body>
+</html>
